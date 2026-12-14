@@ -217,7 +217,7 @@ h1 span{display:block;white-space:nowrap}
     <button class="lnk" id="shutBack" type="button">내 선택 다시 보기 · 바꾸기</button>
   </div>
   <div class="shutin" id="shutB" hidden>
-    <p class="sm">투표가 저장됐어요.<br>창이 자동으로 닫히지 않으면 브라우저의 X나<br>뒤로 가기를 누르거나 휴대폰을 잠가 주세요.</p>
+    <p class="sm">투표가 저장됐어요. 화면을 닫는 중이에요…</p>
     <button class="lnk" id="shutWake" type="button">다시 켜기</button>
   </div>
 </div>
@@ -445,7 +445,14 @@ function openShut(){sess.set(shutKey(),'1');$('shutA').hidden=false;$('shutB').h
 function closeShut(){sess.del(shutKey());$('shut').hidden=true}
 function syncShut(){if(!$('shut').hidden&&(S.phase==='tie'||S.phase==='final'||(S.phase==='open'&&!iVoted())||S.phase==='ready'))closeShut();
   else if($('shut').hidden&&iVoted()&&(S.phase==='open'||S.phase==='closed')&&sess.get(shutKey())==='1'){$('shut').hidden=false}}
-$('shutBtn').onclick=()=>{$('shutA').hidden=true;$('shutB').hidden=false;$('shut').classList.add('off');try{window.close()}catch(e){}};
+function leave(){
+  /* 1) 스크립트로 닫을 수 있는 창이면 닫고, 2) 이전 페이지가 있으면 그리로 돌아가고, 3) 그래도 남아 있으면 빈 화면으로 바꿔 내용을 없앱니다. */
+  try{window.close()}catch(e){}
+  setTimeout(()=>{if(window.closed)return;
+    if(history.length>1){const h=location.href;history.back();setTimeout(()=>{if(location.href===h)location.replace('about:blank')},400)}
+    else location.replace('about:blank')},250);
+}
+$('shutBtn').onclick=()=>{$('shutA').hidden=true;$('shutB').hidden=false;$('shut').classList.add('off');leave()};
 $('shutWake').onclick=()=>{$('shutA').hidden=false;$('shutB').hidden=true;$('shut').classList.remove('off')};
 $('shutBack').onclick=()=>closeShut();
 function render(){renderStatus();renderStage();renderHost();syncShut()}
