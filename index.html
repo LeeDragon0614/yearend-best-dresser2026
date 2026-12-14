@@ -26,7 +26,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
-<body>
+<body data-mode="voter">
 
 <style>
 .bg{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
@@ -176,13 +176,6 @@ h1 span{display:block;white-space:nowrap}
 .tog{display:flex;align-items:center;justify-content:center;gap:8px;font-size:15px;min-height:44px}
 .tog input{width:20px;height:20px;accent-color:var(--gold)}
 </style>
-<details class="host glass" id="host"><summary><svg width="26" height="26" viewBox="0 0 24 24" fill="url(#gi)" aria-hidden="true"><use href="#crown"/></svg>진행자 패널</summary><div class="in pad" style="padding-top:0">
-  <form class="pin" id="pinForm" hidden><input id="pinIn" type="password" inputmode="numeric" autocomplete="off" placeholder="진행자 PIN" aria-label="진행자 PIN"><button class="btn" type="submit">로그인</button></form>
-  <div class="ctl" id="ctl"></div>
-  <label class="tog"><input type="checkbox" id="liveTog"> 실시간 집계 보기 (화면 공유 중이면 끄세요)</label>
-  <div class="live" id="live" hidden></div>
-  <p class="note">결과는 '결과 공개'를 눌러야 모든 참여자 화면에 표시돼요. 표는 구글 시트에 한 줄씩 쌓여요.</p>
-</div></details>
 </main>
 
 <style>
@@ -216,6 +209,7 @@ h1 span{display:block;white-space:nowrap}
    ================================================================ */
 const API_URL='https://script.google.com/macros/s/AKfycbwbmzdXQVLTN0qd33ydjMQgqkx7o_ugyRRS0rN111BBzcxF19RXIksttQfVnWouhcZ2/exec';
 const POLL_MS=4000;
+const MODE=document.body.dataset.mode==='admin'?'admin':'voter';
 
 const ROSTER=[["SKL","서종훈"],["SKL","이승원"],["SKL","오윤명"],["SKL","고민기"],["SKL","곽재섭"],["SKL","채홍열"],["SKL","배진우"],["SKL","윤웅재"],["SKL","안명철"],["SKL","김지환"],["SKL","김가람"],["SKL","채승호"],["SKL","양윤식"],["SKL","강지영"],["SKL","황국희"],["SKL","원선주"],["SKL","박태휘"],["SKL","황규민"],["SKL","유승연"],["SKL","이기원"],["SKL","이현경"],["SKL","백지은"],["MD","김경훈"],["MD","박승규"],["MD","안창남"],["MD","손성희"],["MD","김동국"],["MD","문영은"],["MD","여인준"],["MD","오경훈"],["MD","박은지"],["Metanet","이창열"],["Metanet","김희경"],["Metanet","이명림"],["커니","이원주"],["커니","최인철"],["커니","최원준"]];
 const P=ROSTER.map(([o,n])=>({o,n})).sort((a,b)=>a.n.localeCompare(b.n,'ko')).map((x,i)=>({id:'p'+(i+1),no:i+1,name:x.n,org:x.o}));
@@ -298,6 +292,7 @@ function drawStage(){
   if(!dbReady){st.append(el('p','empty','투표 서버에 연결하는 중이에요…'));return}
   if(S.phase==='final')return renderWinner(st);
   if(S.phase==='tie'||(S.result&&S.phase!=='open'&&S.phase!=='ready'&&S.result.round===S.round))return renderResult(st);
+  if(MODE==='admin')return renderAdminStage(st);
   const me=myVoter();
   if(!me)return renderIdentity(st);
   const who=el('div','who');who.append('투표자: ',el('b',null,BY[me]?BY[me].name:'?'));
@@ -388,7 +383,15 @@ $('cYes').onclick=async()=>{if(!pending)return;const {pick,voter,fn}=pending;$('
 /* ---------- host ---------- */
 function armed(btn,msg,fn){let t=0;btn.onclick=()=>{if(Date.now()-t>3000){t=Date.now();toast(msg);return}t=0;fn()}}
 const H=(action,extra)=>call({action,pin,...(extra||{})});
+function renderAdminStage(st){
+  const ph={ready:'참석자들이 본인 이름을 고르고 있어요. 준비되면 아래에서 투표를 시작하세요.',open:'투표가 진행 중이에요. 충분히 모이면 투표를 마감하세요.',closed:'투표가 마감됐어요. 결과를 공개해 주세요.'}[S.phase]||'';
+  st.append(el('h2','t',S.round>1?`${S.round}차 결선 투표 현황`:'투표 현황'));
+  const big=el('div','done');big.append(el('p','big',`${turnout} / ${TOTAL}명 참여`),el('p',null,ph));st.append(big);
+  if(S.round>1&&S.candidates){st.append(el('p','lead','결선 후보: '+S.candidates.map(id=>BY[id]?`${BY[id].no}번 ${BY[id].name}`:'').join('  vs  ')))}
+  if(!isHost)st.append(el('p','empty','아래 진행자 패널에서 PIN으로 로그인하세요.'));
+}
 function renderHost(){
+  if(!$('host'))return;
   $('pinForm').hidden=isHost;
   const c=$('ctl');c.textContent='';$('liveTog').parentElement.hidden=!isHost;
   if(!isHost){$('live').hidden=true;return}
@@ -404,9 +407,11 @@ function renderHost(){
   const lv=$('live');lv.hidden=!$('liveTog').checked;
   if($('liveTog').checked){lv.textContent='';const t=hostTally||{round:S.round,counts:{},total:0,top:[],max:0};lv.append(el('p','lead',`${S.round}차 실시간 집계 · ${t.total}표`),resultList(t))}
 }
+if($('host')){
 $('liveTog').onchange=async()=>{renderHost();if($('liveTog').checked)await refresh()};
 $('pinForm').addEventListener('submit',async e=>{e.preventDefault();const v=$('pinIn').value.trim();if(!v)return;pin=v;
   const d=await call({action:'auth',pin},'진행자로 로그인했어요');if(d&&d.host){isHost=true;sess.set('bd-pin',pin);$('pinIn').value='';render()}});
+}
 
 function render(){renderStatus();renderStage();renderHost()}
 
