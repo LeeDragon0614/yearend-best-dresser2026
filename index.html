@@ -249,7 +249,8 @@ let device=store.get('bd-device');if(!device){device='d'+Date.now().toString(36)
 let pin=sess.get('bd-pin');
 const K=()=>S.session+'_'+S.round;
 const cands=()=>(S.candidates&&S.candidates.length?S.candidates.map(id=>BY[id]).filter(Boolean):P);
-const myVoter=()=>me.voter||tempMe;
+let releasing=false;
+const myVoter=()=>releasing?tempMe:(me.voter||tempMe);
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),2400)}
 
@@ -392,8 +393,9 @@ let lastCelebrated='';
 
 
 /* ---------- actions ---------- */
-async function pickMe(id){tempMe=id;render();const ok=await call({action:'claim',voter:id},`${BY[id].name} 님으로 참여합니다`);if(!ok){tempMe=null;render()}}
-async function changeMe(){tempMe=null;await call({action:'unclaim'})}
+async function pickMe(id){tempMe=id;releasing=false;render();const ok=await call({action:'claim',voter:id},`${BY[id].name} 님으로 참여합니다`);if(!ok){tempMe=null;render()}}
+async function changeMe(){tempMe=null;releasing=true;query='';render();window.scrollTo({top:$('vote').offsetTop-20,behavior:'smooth'});
+  const ok=await call({action:'unclaim'});releasing=false;if(!ok)render()}
 function confirmVote(pick,voter,fn){
   const p=BY[pick];pending={pick,voter,fn};$('cQ').textContent=`${p.no}번 후보에게 투표할까요?`;$('cNm').textContent=p.name;$('cOg').textContent=p.org;
   $('ov').classList.add('on');$('cYes').focus();
