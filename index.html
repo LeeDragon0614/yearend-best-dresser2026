@@ -266,8 +266,7 @@ function apply(d){
 }
 const ERR={taken:'다른 분이 이미 고른 이름이에요.',locked:'이미 투표해서 이름을 바꿀 수 없어요.',closed:'투표가 이미 마감됐어요.',not_you:'먼저 본인 이름을 골라 주세요.',bad_pick:'선택할 수 없는 후보예요.',pin:'PIN이 맞지 않아요.',no_votes:'아직 집계된 표가 없어요.',busy:'요청이 몰렸어요. 잠시 후 다시 눌러 주세요.'};
 let inflight=false;
-function setWait(on){inflight=on;document.body.classList.toggle('wait',on);for(const b of document.querySelectorAll('#ctl button,#pinForm button,#cYes'))b.disabled=on;const pb=document.querySelector('#pinForm button');if(pb)pb.textContent=on?'확인 중…':'로그인';
-  if(on){clearTimeout(toast.h);const e=$('toast');e.textContent='서버에 전달하는 중이에요… 잠시만 기다려 주세요';e.classList.add('on')}}
+function setWait(on){inflight=on;document.body.classList.toggle('wait',on);for(const b of document.querySelectorAll('#ctl button,#pinForm button,#cYes'))b.disabled=on;const pb=document.querySelector('#pinForm button');if(pb)pb.textContent=on?'확인 중…':'로그인';}
 async function call(body,okMsg){
   if(inflight)return false;setWait(true);
   try{const d=await apiPost(body);setWait(false);if(!d.ok){toast(ERR[d.error]||'처리하지 못했어요. 다시 시도해 주세요.');if(d.error==='pin'){pin=null;sess.del('bd-pin');isHost=false}await refresh();return false}
