@@ -189,6 +189,15 @@ h1 span{display:block;white-space:nowrap}
 .pop .og{color:var(--soft);margin:0 0 20px}
 .pop .row{margin-top:0}
 .pop .row button{flex:1;min-height:52px;font-size:17px}
+.shut{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:24px;text-align:center;background:radial-gradient(60% 45% at 50% 40%,#231d14,#070606 70%)}
+.shut[hidden],.shutin[hidden]{display:none!important}
+.shut .ck{display:grid;place-items:center;width:96px;height:96px;margin:0 auto 18px;border-radius:50%;font-size:50px;font-weight:900;color:#4a2a06;background:radial-gradient(circle at 38% 30%,#fffbe0,#f6d77e 30%,#d9a440 60%,#a8701e);box-shadow:0 0 0 3px #f8e3a6,0 0 0 5px #8a5f1c,0 0 40px rgba(255,200,100,.4)}
+.shut .st{margin:0;font-family:"Cormorant Garamond",Georgia,serif;font-weight:700;font-size:44px;color:#f3d58a}
+.shut .sm{margin:12px 0 26px;font-size:18px;line-height:1.6;color:#e6d9c2}
+.shut .btn{min-width:220px;min-height:56px;font-size:18px}
+.shut .lnk{display:block;margin:18px auto 0;background:none;color:var(--soft);text-decoration:underline;font-size:15px;min-height:44px}
+.shut #shutB .sm{color:#8a7d6a}
+.shut.off{background:#000}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#3a0510;border:1px solid var(--gold);color:#fff;padding:10px 18px;border-radius:999px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30;max-width:calc(100% - 32px);text-align:center}
 .toast.on{opacity:1}
 #fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:25}
@@ -198,6 +207,19 @@ h1 span{display:block;white-space:nowrap}
   <div class="nm" id="cNm"></div><p class="og" id="cOg"></p>
   <div class="row"><button class="ghost" id="cNo">다시 고르기</button><button class="btn" id="cYes">투표하기</button></div>
 </div></div></div>
+<div class="shut" id="shut" role="dialog" aria-modal="true" aria-labelledby="shutT" hidden>
+  <div class="shutin" id="shutA">
+    <div class="ck">✓</div>
+    <p class="st" id="shutT">투표 완료!</p>
+    <p class="sm">소중한 한 표 감사합니다.<br>결과는 진행자가 발표할 때 이 화면에 나타나요.</p>
+    <button class="btn" id="shutBtn" type="button">창 닫기</button>
+    <button class="lnk" id="shutBack" type="button">내 선택 다시 보기 · 바꾸기</button>
+  </div>
+  <div class="shutin" id="shutB" hidden>
+    <p class="sm">투표가 저장됐어요.<br>창이 자동으로 닫히지 않으면 브라우저의 X나<br>뒤로 가기를 누르거나 휴대폰을 잠가 주세요.</p>
+    <button class="lnk" id="shutWake" type="button">다시 켜기</button>
+  </div>
+</div>
 <div class="toast" id="toast" role="status"></div>
 <canvas id="fx" aria-hidden="true"></canvas>
 
@@ -373,7 +395,7 @@ function confirmVote(pick,voter,fn){
   $('ov').classList.add('on');$('cYes').focus();
 }
 function closeOv(){$('ov').classList.remove('on');pending=null}
-async function castOnline(pick,voter){const ok=await call({action:'vote',voter,pick},'투표했어요! 마감 전까지 바꿀 수 있어요.');if(ok)delete $('stage').dataset.edit}
+async function castOnline(pick,voter){const ok=await call({action:'vote',voter,pick});if(ok){delete $('stage').dataset.edit;openShut()}}
 $('cNo').onclick=closeOv;
 $('ov').addEventListener('click',e=>{if(e.target===$('ov'))closeOv()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('ov').classList.contains('on'))closeOv()});
@@ -413,7 +435,15 @@ $('pinForm').addEventListener('submit',async e=>{e.preventDefault();const v=$('p
   const d=await call({action:'auth',pin},'진행자로 로그인했어요');if(d&&d.host){isHost=true;sess.set('bd-pin',pin);$('pinIn').value='';render()}});
 }
 
-function render(){renderStatus();renderStage();renderHost()}
+const shutKey=()=>'bd-shut-'+S.session+'_'+S.round;
+function openShut(){sess.set(shutKey(),'1');$('shutA').hidden=false;$('shutB').hidden=true;$('shut').classList.remove('off');$('shut').hidden=false;$('shutBtn').focus()}
+function closeShut(){sess.del(shutKey());$('shut').hidden=true}
+function syncShut(){if(!$('shut').hidden&&(S.phase==='tie'||S.phase==='final'||(S.phase==='open'&&!iVoted())||S.phase==='ready'))closeShut();
+  else if($('shut').hidden&&iVoted()&&(S.phase==='open'||S.phase==='closed')&&sess.get(shutKey())==='1'){$('shut').hidden=false}}
+$('shutBtn').onclick=()=>{$('shutA').hidden=true;$('shutB').hidden=false;$('shut').classList.add('off');try{window.close()}catch(e){}};
+$('shutWake').onclick=()=>{$('shutA').hidden=false;$('shutB').hidden=true;$('shut').classList.remove('off')};
+$('shutBack').onclick=()=>closeShut();
+function render(){renderStatus();renderStage();renderHost();syncShut()}
 
 /* ---------- confetti ---------- */
 const fx=$('fx'),fc=fx.getContext('2d');let bits=[],anim=0;
