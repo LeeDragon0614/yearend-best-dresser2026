@@ -307,9 +307,9 @@ function drawStage(){
   if(S.phase==='final')return renderWinner(st);
   if(S.phase==='tie'||(S.result&&S.phase!=='open'&&S.phase!=='ready'&&S.result.round===S.round))return renderResult(st);
   if(MODE==='admin')return renderAdminStage(st);
-  const me=myVoter();
-  if(!me)return renderIdentity(st);
-  const who=el('div','who');who.append('투표자: ',el('b',null,BY[me]?BY[me].name:'?'));
+  const vid=myVoter();
+  if(!vid)return renderIdentity(st);
+  const who=el('div','who');who.append('투표자: ',el('b',null,BY[vid]?BY[vid].name:'?'));
   if(!me.votedSession){const c=el('button','ghost','이름 바꾸기');c.onclick=()=>changeMe();who.append(c)}
   st.append(who);
   if(S.phase==='ready'){st.append(el('p','empty','투표가 시작되면 이 화면에 후보가 나타나요.'));return}
@@ -317,7 +317,7 @@ function drawStage(){
   // open
   if(iVoted()&&!st.dataset.edit){const p=BY[myPick()];const d=doneBox('투표 완료!',p?`${p.no}번 ${p.name} 님께 투표했어요.`:'');const r=el('div','row');const c=el('button','ghost','선택 바꾸기');c.onclick=()=>{st.dataset.edit='1';renderStage()};r.append(c);d.append(r);st.append(d);return}
   delete st.dataset.edit;
-  renderBallot(st,me,(pick)=>confirmVote(pick,me,castOnline));
+  renderBallot(st,vid,(pick)=>confirmVote(pick,vid,castOnline));
 }
 function doneBox(t,s){const d=el('div','done');d.append(el('div','ck','✓'),el('p','big',t),el('p',null,s));return d}
 function renderBallot(st,me,onPick){
