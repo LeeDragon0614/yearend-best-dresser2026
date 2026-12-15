@@ -350,11 +350,11 @@ function renderBallot(st,me,onPick){
 }
 function renderIdentity(st){
   const h=el('h2','t','먼저 본인 이름을 골라 주세요');st.append(h);
-  st.append(el('p','lead','본인 확인용이에요. 본인에게는 투표할 수 없고, 한 이름으로 한 번만 투표할 수 있어요.'));
+  const ro=S.round>1;st.append(el('p','lead',ro?'결선 투표예요. 1차 때 고른 내 이름(‘선택됨’ 표시)을 눌러 이어서 참여하세요.':'본인 확인용이에요. 본인에게는 투표할 수 없고, 한 이름으로 한 번만 투표할 수 있어요.'));
   if(canWrite===false){st.append(el('p','empty','이 링크는 보기 전용 권한이라 투표할 수 없어요. 진행자에게 참여 권한(Contributor)을 요청해 주세요.'));return}
   st.append(searchBox('내 이름 또는 번호 찾기'));
-  const g=grid(P,p=>({disabled:taken.has(p.id),tag:taken.has(p.id)?'선택됨':null}));
-  g.addEventListener('click',e=>{const b=e.target.closest('.cand');if(b&&!b.disabled)pickMe(b.dataset.id)});
+  const g=grid(P,p=>({disabled:!ro&&taken.has(p.id),tag:taken.has(p.id)?'선택됨':null}));
+  g.addEventListener('click',e=>{const b=e.target.closest('.cand');if(!b||b.disabled)return;const id=b.dataset.id;if(taken.has(id)&&ro)confirmTakeover(id);else pickMe(id)});
   st.append(g);filterGrid(g);
 }
 function renderResult(st){
@@ -393,14 +393,17 @@ let lastCelebrated='';
 
 
 /* ---------- actions ---------- */
-async function pickMe(id){tempMe=id;releasing=false;render();const ok=await call({action:'claim',voter:id},`${BY[id].name} 님으로 참여합니다`);if(!ok){tempMe=null;render()}}
+async function pickMe(id,takeover){tempMe=id;releasing=false;render();const ok=await call({action:'claim',voter:id,takeover:!!takeover},`${BY[id].name} 님으로 참여합니다`);if(!ok){tempMe=null;render()}}
 async function changeMe(){tempMe=null;releasing=true;query='';render();window.scrollTo({top:$('vote').offsetTop-20,behavior:'smooth'});
   const ok=await call({action:'unclaim'});releasing=false;if(!ok)render()}
 function confirmVote(pick,voter,fn){
   const p=BY[pick];pending={pick,voter,fn};$('cQ').textContent=`${p.no}번 후보에게 투표할까요?`;$('cNm').textContent=p.name;$('cOg').textContent=p.org;
   $('ov').classList.add('on');$('cYes').focus();
 }
-function closeOv(){$('ov').classList.remove('on');pending=null}
+function confirmTakeover(id){const p=BY[id];pending={pick:id,voter:id,fn:pk=>pickMe(pk,true)};
+  $('cQ').textContent='1차 투표 때 이미 선택된 이름이에요. 본인이 맞는지 확인해 주세요.';$('cNm').textContent=p.name;$('cOg').textContent=p.org;
+  $('cYes').textContent='네, 저예요';$('ov').classList.add('on');$('cYes').focus()}
+function closeOv(){$('ov').classList.remove('on');pending=null;$('cYes').textContent='투표하기'}
 async function castOnline(pick,voter){const ok=await call({action:'vote',voter,pick});if(ok){delete $('stage').dataset.edit;openShut()}}
 $('cNo').onclick=closeOv;
 $('ov').addEventListener('click',e=>{if(e.target===$('ov'))closeOv()});
