@@ -152,6 +152,18 @@ h1 span{display:block;white-space:nowrap}
   <div class="live" id="live" hidden></div>
   <p class="note">결과는 '결과 공개'를 눌러야 모든 참여자 화면에 표시돼요. 표는 구글 시트에 한 줄씩 쌓여요.</p>
 </div></details>
+<details class="host glass" id="roster" open hidden><summary>👥 참석자 명단 관리 <span id="rCount" class="rc"></span></summary><div class="in pad" style="padding-top:0">
+  <form class="radd" id="addForm" autocomplete="off">
+    <input id="addName" maxlength="20" placeholder="이름" aria-label="추가할 이름" required>
+    <input id="addOrg" maxlength="20" list="orgList" placeholder="소속 (예: SKL)" aria-label="소속">
+    <button class="btn" type="submit">추가</button>
+  </form>
+  <datalist id="orgList"></datalist>
+  <div class="search" style="margin-top:6px"><input id="rQ" type="search" placeholder="명단에서 이름 찾기" aria-label="명단 검색"></div>
+  <ul class="rlist" id="rList"></ul>
+  <div id="rOffBox" hidden><p class="rh">삭제된 이름</p><ul class="rlist off" id="rOff"></ul></div>
+  <p class="note">추가·삭제는 참석자 화면과 발표 화면에 몇 초 안에 반영돼요. 삭제는 한 번 더 눌러야 확정되고, 삭제된 사람은 후보에서 빠지며 받은 표도 집계에서 빠져요. ‘복구’로 되돌릴 수 있어요.</p>
+</div></details>
 <section class="stage glass" id="vote"><div class="in pad" id="stage"><p class="empty">투표 화면을 준비하고 있어요…</p></div></section>
 
 <style>
@@ -180,6 +192,19 @@ h1 span{display:block;white-space:nowrap}
 .host summary::-webkit-details-marker{display:none}
 .host .ctl{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:6px 0 16px}
 .pin[hidden]{display:none!important}
+.radd{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:6px 0 10px}
+.radd input{width:170px;min-height:48px;border-radius:999px;border:1px solid rgba(248,227,166,.45);background:rgba(0,0,0,.35);padding:0 18px;font-size:17px}
+.radd input::placeholder,.rlist+p,.rh{color:#c9a98a}
+.rc{font-size:15px;font-weight:700;color:var(--soft)}
+.rh{text-align:center;font-weight:800;margin:18px 0 6px}
+.rlist{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.rlist li{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 14px;border-radius:14px;background:rgba(0,0,0,.3);box-shadow:inset 0 0 0 1px rgba(248,227,166,.18)}
+.rlist li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+.rlist li small{color:var(--soft);font-weight:500;margin-left:4px}
+.rlist li button{min-height:40px;padding:0 12px;border-radius:999px;font-size:14px;font-weight:800;background:rgba(255,255,255,.08);color:#f3d58a;box-shadow:inset 0 0 0 1px rgba(248,227,166,.35)}
+.rlist li button.arm{background:#d4142f;color:#fff;box-shadow:none}
+.rlist.off li{opacity:.75}
+.rlist li.new{box-shadow:inset 0 0 0 2px #f3d58a}
 .pin{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:6px 0 10px}
 .pin input{width:180px;min-height:48px;border-radius:999px;border:1px solid rgba(248,227,166,.45);background:rgba(0,0,0,.35);padding:0 18px;font-size:17px;text-align:center}
 .host .note{font-size:13px;color:var(--soft);text-align:center;margin:8px 0 0}
@@ -223,9 +248,12 @@ const POLL_MS=4000;
 const MODE=document.body.dataset.mode==='admin'?'admin':'voter';
 
 const ROSTER=[["SKL","서종훈"],["SKL","이승원"],["SKL","오윤명"],["SKL","고민기"],["SKL","곽재섭"],["SKL","채홍열"],["SKL","배진우"],["SKL","윤웅재"],["SKL","안명철"],["SKL","김지환"],["SKL","김가람"],["SKL","채승호"],["SKL","양윤식"],["SKL","강지영"],["SKL","황국희"],["SKL","원선주"],["SKL","박태휘"],["SKL","황규민"],["SKL","유승연"],["SKL","이기원"],["SKL","이현경"],["SKL","백지은"],["MD","김경훈"],["MD","박승규"],["MD","안창남"],["MD","손성희"],["MD","김동국"],["MD","문영은"],["MD","여인준"],["MD","오경훈"],["MD","박은지"],["Metanet","이창열"],["Metanet","김희경"],["Metanet","이명림"],["커니","이원주"],["커니","최인철"],["커니","최원준"]];
-const P=ROSTER.map(([o,n])=>({o,n})).sort((a,b)=>a.n.localeCompare(b.n,'ko')).map((x,i)=>({id:'p'+(i+1),no:i+1,name:x.n,org:x.o}));
-const BY=Object.fromEntries(P.map(p=>[p.id,p]));
-const TOTAL=P.length;
+/* 명단: 서버(진행자 화면에서 추가·삭제)에서 받은 명단을 우선 사용. 처음 화면만 아래 기본 명단으로 그립니다. */
+let P=[],BY={},TOTAL=0,rosterSig='';
+function setRoster(list){const sig=JSON.stringify(list);if(sig===rosterSig)return false;rosterSig=sig;
+  const all=list.map(x=>({id:x.id,name:x.name,org:x.org||'',off:!!x.off}));BY=Object.fromEntries(all.map(p=>[p.id,p]));
+  P=all.filter(p=>!p.off).sort((a,b)=>a.name.localeCompare(b.name,'ko'));P.forEach((p,i)=>p.no=i+1);TOTAL=P.length;return true}
+setRoster(ROSTER.map(([o,n])=>({o,n})).sort((a,b)=>a.n.localeCompare(b.n,'ko')).map((x,i)=>({id:'p'+(i+1),name:x.n,org:x.o})));
 const $=id=>document.getElementById(id);
 const DEF={session:1,round:1,phase:'ready',candidates:null,result:null,history:[],winner:null,method:null};
 let S={...DEF},stateLive=false,dbReady=false,isHost=false,canWrite=true;
@@ -246,7 +274,7 @@ const configured=/^https:\/\/script\.google(usercontent)?\.com\//.test(API_URL);
 async function apiGet(){const r=await fetch(API_URL+'?action=state&device='+encodeURIComponent(device)+'&t='+Date.now(),{cache:'no-store'});return r.json()}
 async function apiPost(body){const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),30000);try{const r=await fetch(API_URL,{method:'POST',body:JSON.stringify({...body,device}),signal:ac.signal});return await r.json()}finally{clearTimeout(tm)}}
 function apply(d){
-  if(!d||!d.state)return;
+  if(!d||!d.state)return;if(d.roster)setRoster(d.roster);
   S={...DEF,...d.state};turnout=d.turnout||0;taken=new Set(d.taken||[]);me=d.me||me;if(me.voter)tempMe=null;
   stateLive=true;dbReady=true;
   const pk=S.session+'_'+S.round+'_'+S.phase;if(pk!==lastPhaseKey){lastPhaseKey=pk;query='';delete $('stage').dataset.edit}
@@ -263,7 +291,7 @@ async function call(body,okMsg){
 }
 async function refresh(){
   if(!configured)return;
-  try{const d=await apiGet();if(d&&d.ok){apply(d);if(isHost&&$('liveTog').checked){const t=await apiPost({action:'tally',pin});if(t&&t.ok)hostTally=t.tally}const sig=JSON.stringify([S,turnout,[...taken],me,hostTally,isHost]);if(sig!==lastSig){lastSig=sig;render()}}}
+  try{const d=await apiGet();if(d&&d.ok){apply(d);if(isHost&&$('liveTog').checked){const t=await apiPost({action:'tally',pin});if(t&&t.ok)hostTally=t.tally}const sig=JSON.stringify([S,turnout,[...taken],me,hostTally,isHost,rosterSig]);if(sig!==lastSig){lastSig=sig;render()}}}
   catch(e){if(!stateLive)$('msg').textContent='투표 서버에 연결하지 못했어요. 잠시 후 자동으로 다시 시도해요.'}
 }
 function iVoted(){return !!me.pick}
@@ -427,7 +455,32 @@ $('pinForm').addEventListener('submit',async e=>{e.preventDefault();const v=$('p
   const d=await call({action:'auth',pin},'진행자로 로그인했어요');if(d&&d.host){isHost=true;sess.set('bd-pin',pin);$('pinIn').value='';render()}});
 }
 
-function render(){renderStatus();renderStage();renderHost()}
+/* ---------- 참석자 명단 관리 (진행자 전용) ---------- */
+let rBusy=false,rNew=null;
+async function rCall(body,msg){if(rBusy)return null;rBusy=true;document.body.classList.add('wait');
+  try{const d=await apiPost({...body,pin});if(!d.ok){toast({dup:'이미 명단에 있는 이름이에요.',no_name:'이름을 입력해 주세요.',pin:'PIN이 맞지 않아요.',busy:'요청이 몰렸어요. 잠시 후 다시 눌러 주세요.'}[d.error]||'처리하지 못했어요. 다시 시도해 주세요.');return null}
+    apply(d);toast(msg);render();return d}
+  catch(e){toast('서버에 연결하지 못했어요. 다시 시도해 주세요.');return null}
+  finally{rBusy=false;document.body.classList.remove('wait')}}
+function renderRoster(){
+  const box=$('roster');if(!box)return;box.hidden=!isHost;if(!isHost)return;
+  const all=Object.values(BY),on=P,off=all.filter(p=>p.off).sort((a,b)=>a.name.localeCompare(b.name,'ko'));
+  $('rCount').textContent=`(${on.length}명)`;
+  const orgs=[...new Set(all.map(p=>p.org).filter(Boolean))];const dl=$('orgList');dl.textContent='';orgs.forEach(o=>{const op=el('option');op.value=o;dl.append(op)});
+  const q=$('rQ').value.trim();const hit=p=>!q||p.name.includes(q)||p.org.includes(q);
+  const row=(p,label,fn,arm)=>{const li=el('li');if(p.id===rNew)li.classList.add('new');const sp=el('span',null,p.name);sp.append(el('small',null,p.org));const b=el('button',null,label);b.type='button';
+    let t=0;b.onclick=()=>{if(arm&&Date.now()-t>3000){t=Date.now();b.textContent='삭제 확인';b.classList.add('arm');setTimeout(()=>{if(b.isConnected){b.textContent=label;b.classList.remove('arm')}},3000);return}fn()};li.append(sp,b);return li};
+  const ul=$('rList');ul.textContent='';on.filter(hit).forEach(p=>ul.append(row(p,'삭제',()=>rCall({action:'removePerson',id:p.id},`${p.name} 님을 명단에서 뺐어요`),true)));
+  if(!ul.children.length)ul.append(el('li',null,'찾는 이름이 없어요.'));
+  const uo=$('rOff');uo.textContent='';off.filter(hit).forEach(p=>uo.append(row(p,'복구',()=>rCall({action:'restorePerson',id:p.id},`${p.name} 님을 다시 명단에 넣었어요`))));$('rOffBox').hidden=!uo.children.length;
+}
+if($('roster')){
+  $('rQ').addEventListener('input',renderRoster);
+  $('addForm').addEventListener('submit',async e=>{e.preventDefault();const name=$('addName').value.trim(),org=$('addOrg').value.trim();if(!name)return;
+    const before=new Set(Object.keys(BY));const d=await rCall({action:'addPerson',name,org},`${name} 님을 명단에 추가했어요`);
+    if(d){$('addName').value='';rNew=Object.keys(BY).find(id=>!before.has(id))||(P.find(p=>p.name===name&&p.org===org)||{}).id;renderRoster();$('addName').focus()}});
+}
+function render(){renderStatus();renderStage();renderHost();renderRoster()}
 
 /* ---------- confetti ---------- */
 const fx=$('fx'),fc=fx.getContext('2d');let bits=[],anim=0;

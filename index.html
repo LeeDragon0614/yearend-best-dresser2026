@@ -235,9 +235,12 @@ const POLL_MS=4000;
 const MODE=document.body.dataset.mode==='admin'?'admin':'voter';
 
 const ROSTER=[["SKL","서종훈"],["SKL","이승원"],["SKL","오윤명"],["SKL","고민기"],["SKL","곽재섭"],["SKL","채홍열"],["SKL","배진우"],["SKL","윤웅재"],["SKL","안명철"],["SKL","김지환"],["SKL","김가람"],["SKL","채승호"],["SKL","양윤식"],["SKL","강지영"],["SKL","황국희"],["SKL","원선주"],["SKL","박태휘"],["SKL","황규민"],["SKL","유승연"],["SKL","이기원"],["SKL","이현경"],["SKL","백지은"],["MD","김경훈"],["MD","박승규"],["MD","안창남"],["MD","손성희"],["MD","김동국"],["MD","문영은"],["MD","여인준"],["MD","오경훈"],["MD","박은지"],["Metanet","이창열"],["Metanet","김희경"],["Metanet","이명림"],["커니","이원주"],["커니","최인철"],["커니","최원준"]];
-const P=ROSTER.map(([o,n])=>({o,n})).sort((a,b)=>a.n.localeCompare(b.n,'ko')).map((x,i)=>({id:'p'+(i+1),no:i+1,name:x.n,org:x.o}));
-const BY=Object.fromEntries(P.map(p=>[p.id,p]));
-const TOTAL=P.length;
+/* 명단: 서버(진행자 화면에서 추가·삭제)에서 받은 명단을 우선 사용. 처음 화면만 아래 기본 명단으로 그립니다. */
+let P=[],BY={},TOTAL=0,rosterSig='';
+function setRoster(list){const sig=JSON.stringify(list);if(sig===rosterSig)return false;rosterSig=sig;
+  const all=list.map(x=>({id:x.id,name:x.name,org:x.org||'',off:!!x.off}));BY=Object.fromEntries(all.map(p=>[p.id,p]));
+  P=all.filter(p=>!p.off).sort((a,b)=>a.name.localeCompare(b.name,'ko'));P.forEach((p,i)=>p.no=i+1);TOTAL=P.length;return true}
+setRoster(ROSTER.map(([o,n])=>({o,n})).sort((a,b)=>a.n.localeCompare(b.n,'ko')).map((x,i)=>({id:'p'+(i+1),name:x.n,org:x.o})));
 const $=id=>document.getElementById(id);
 const DEF={session:1,round:1,phase:'ready',candidates:null,result:null,history:[],winner:null,method:null};
 let S={...DEF},stateLive=false,dbReady=false,isHost=false,canWrite=true;
@@ -259,7 +262,7 @@ const configured=/^https:\/\/script\.google(usercontent)?\.com\//.test(API_URL);
 async function apiGet(){const r=await fetch(API_URL+'?action=state&device='+encodeURIComponent(device)+'&t='+Date.now(),{cache:'no-store'});return r.json()}
 async function apiPost(body){const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),30000);try{const r=await fetch(API_URL,{method:'POST',body:JSON.stringify({...body,device}),signal:ac.signal});return await r.json()}finally{clearTimeout(tm)}}
 function apply(d){
-  if(!d||!d.state)return;
+  if(!d||!d.state)return;if(d.roster)setRoster(d.roster);
   S={...DEF,...d.state};turnout=d.turnout||0;taken=new Set(d.taken||[]);me=d.me||me;if(me.voter)tempMe=null;
   stateLive=true;dbReady=true;
   const pk=S.session+'_'+S.round+'_'+S.phase;if(pk!==lastPhaseKey){lastPhaseKey=pk;query='';delete $('stage').dataset.edit}
@@ -276,7 +279,7 @@ async function call(body,okMsg){
 }
 async function refresh(){
   if(!configured)return;
-  try{const d=await apiGet();if(d&&d.ok){apply(d);if(isHost&&$('liveTog').checked){const t=await apiPost({action:'tally',pin});if(t&&t.ok)hostTally=t.tally}const sig=JSON.stringify([S,turnout,[...taken],me,hostTally,isHost]);if(sig!==lastSig){lastSig=sig;render()}}}
+  try{const d=await apiGet();if(d&&d.ok){apply(d);if(isHost&&$('liveTog').checked){const t=await apiPost({action:'tally',pin});if(t&&t.ok)hostTally=t.tally}const sig=JSON.stringify([S,turnout,[...taken],me,hostTally,isHost,rosterSig]);if(sig!==lastSig){lastSig=sig;render()}}}
   catch(e){if(!stateLive)$('msg').textContent='투표 서버에 연결하지 못했어요. 잠시 후 자동으로 다시 시도해요.'}
 }
 function iVoted(){return !!me.pick}
